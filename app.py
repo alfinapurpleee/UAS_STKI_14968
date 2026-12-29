@@ -1,4 +1,4 @@
-import html, math, re
+import html, math, re, time
 from collections import Counter
 from pathlib import Path
 
@@ -182,11 +182,25 @@ def jawab(q, sumber):
     prompt = ("Jawab dalam bahasa Indonesia HANYA berdasarkan konteks. Sebut kode sumber seperti [JRN_01] "
               "di setiap klaim. Jika konteks tidak memuat jawabannya, katakan tidak ditemukan.\n\n"
               f"Konteks:\n{konteks}\n\nPertanyaan: {q}")
-    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                      headers={"x-goog-api-key": kunci},
-                      json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
-    r.raise_for_status()
-    return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
+    # Model penuh (429/500/503) atau tidak ada (404): coba model cadangan, lalu ulangi sekali lagi
+    cadangan = list(dict.fromkeys([model, "gemini-3.8-flash", "gemini-3.5-flash-lite"]))
+    galat = ""
+    for putaran in range(2):
+        for m in cadangan:
+            try:
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                  headers={"x-goog-api-key": kunci},
+                                  json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=40)
+            except requests.RequestException:
+                galat = "koneksi ke Gemini terputus atau terlalu lama"
+                continue
+            if r.ok:
+                return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
+            galat = f"kode {r.status_code}"
+            if r.status_code not in (404, 429, 500, 503):
+                raise RuntimeError(galat)
+        time.sleep(3)
+    raise RuntimeError(f"semua model sedang tidak bisa dipakai ({galat}). Coba lagi beberapa menit lagi.")
 
 
 @st.cache_resource
