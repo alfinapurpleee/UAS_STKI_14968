@@ -25,10 +25,9 @@ st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Plus+Jakarta+Sans:wght@400;600&display=swap');
 html,body,p,label,input,button,li{font-family:'Plus Jakarta Sans',sans-serif}
 h1,h2,h3{font-family:'Fraunces',Georgia,serif!important}
-[data-testid="stSidebar"]{background:#10243e}
-[data-testid="stSidebar"] *{color:#e8eef5}
-.hero{background:#10243e;padding:2.6rem 2.4rem;border-radius:18px;margin-bottom:1.4rem;border-bottom:6px solid #f2b441}
-.hero h1{color:#fff;margin:0 0 .6rem;font-size:2.3rem}.hero p{color:#cfdcec;margin:0;max-width:60ch}
+.block-container{padding-top:5rem}
+.hero{background:#10243e;padding:1.8rem 2rem;border-radius:18px;margin-bottom:1.4rem;border-bottom:6px solid #f2b441}
+.hero h1{color:#fff;margin:0 0 .6rem;font-size:2rem}.hero p{color:#cfdcec;margin:0;max-width:60ch}
 [data-testid="stMetric"]{background:#fff;border:1px solid #dbe3ee;border-top:4px solid #0f766e;border-radius:12px;padding:1rem}
 .kartu{background:#fff;border:1px solid #dbe3ee;border-left:5px solid #0f766e;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.8rem}
 .kartu b{display:block;margin:.3rem 0;font-size:1.05rem}.kartu p{margin:0;color:#46566d;font-size:.93rem}
@@ -168,13 +167,15 @@ def latih():
     return daftar, pd.DataFrame(tabel), cm
 
 
-st.sidebar.title("🔎 Temu")
-st.sidebar.caption("Temu kembali informasi dan RAG")
 IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Evaluasi": "🎯", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
-halaman = st.sidebar.radio("Halaman", list(IKON), format_func=lambda h: f"{IKON[h]}  {h}")
+# Menu di header
+pg = st.navigation([st.Page(lambda: None, title=h, icon=ikon, url_path=h.lower().replace(" ", "-"),
+                            default=h == "Beranda") for h, ikon in IKON.items()], position="top")
+pg.run()
+halaman = pg.title
 
 if halaman == "Beranda":
-    st.markdown('<div class="hero"><h1>Temu kembali literatur cashless dan Gen Z</h1>'
+    st.markdown('<div class="hero"><h1>Temu kembali literatur cashless dan Gen&nbsp;Z</h1>'
                 '<p>Cari jurnal dengan empat metode, tanyakan isinya ke asisten RAG, lalu cek risiko overspending.</p></div>',
                 unsafe_allow_html=True)
     a, b, c = st.columns(3)
