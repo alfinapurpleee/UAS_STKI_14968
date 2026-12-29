@@ -1,4 +1,4 @@
-import html, json, math, re
+import html, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -67,14 +67,6 @@ CATATAN = [
     ("TIP_03", "Catatan ilustrasi: anggaran 50-30-20", "Alokasikan 50 persen untuk kebutuhan, 30 persen untuk gaya hidup, dan 20 persen untuk tabungan serta dana darurat."),
 ]
 DOKUMEN = [(d["doc_id"], d["judul"], d["isi"]) for d in KORPUS_20] 
-UJI = {
-    "cashless payment efficiency young consumers": {"JRN_01", "JRN_05", "JRN_06", "JRN_07", "JRN_09", "JRN_20"},
-    "paylater debt consumer sentiment credit": {"JRN_12", "JRN_13", "JRN_14"},
-    "overspending impulsive buying behavior": {"JRN_01", "JRN_02", "JRN_03", "JRN_04", "JRN_15", "JRN_16", "JRN_17"},
-    "dampak pembayaran nontunai terhadap perilaku belanja impulsif gen z": {"JRN_01", "JRN_04", "JRN_09", "JRN_11", "JRN_15", "JRN_16"},
-}
-
-
 @st.cache_data
 def muat_data():
     return pd.read_csv(Path(__file__).parent / "data_simulasi_genz_3500.csv")
@@ -164,22 +156,6 @@ def skor(q, metode):
     return hasil
 
 
-def jalankan_uts(nomor):
-    """Menjalankan kode sel notebook apa adanya, hasilnya ditampilkan di web."""
-    sel = json.loads((Path(__file__).parent / "uts.ipynb").read_text(encoding="utf-8"))["cells"]
-    ruang = {"KORPUS_20": KORPUS_20, "load_engine_stki": load_engine_stki,
-             "print": lambda *a, **k: st.text(" ".join(map(str, a))),
-             "display": lambda x: st.dataframe(x, hide_index=True)}
-    with st.spinner("Menghitung..."):
-        # sel berikutnya memakai variabel dari sel sebelumnya, jadi dijalankan berurutan
-        for i in range(2, nomor + 1):
-            kode = re.sub(r"^from app import .*$", "", "".join(sel[i]["source"]), flags=re.M)
-            tampil = i == nomor
-            ruang["print"] = (lambda *a, **k: st.text(" ".join(map(str, a)))) if tampil else (lambda *a, **k: None)
-            ruang["display"] = (lambda x: st.dataframe(x, hide_index=True)) if tampil else (lambda x: None)
-            exec(kode, ruang)
-
-
 def cari(q, metode, k):
     s = skor(q, metode)
     urut = np.argsort(-s, kind="stable")[:k]
@@ -232,7 +208,7 @@ def latih():
     return daftar, pd.DataFrame(tabel), cm
 
 
-IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Evaluasi": "🎯", "Jawaban UTS": "📝", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
+IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
 # Menu di header
 pg = st.navigation([st.Page(lambda: None, title=h, icon=ikon, url_path=h.lower().replace(" ", "-"),
                             default=h == "Beranda") for h, ikon in IKON.items()], position="top")
@@ -283,21 +259,6 @@ elif halaman == "Asisten RAG":
             st.caption("Dokumen yang diambil")
             for i, j, isi, _ in sumber:
                 kartu(i, j, isi)
-
-elif halaman == "Evaluasi":
-    st.header("Precision@5 tiap metode")
-    st.caption("Label relevan ditentukan manual, sama seperti di notebook.")
-    baris = [{"Kueri": q, **{m: sum(h[0] in gt for h in cari(q, m, 5)) / 5 for m in METODE}} for q, gt in UJI.items()]
-    t = pd.DataFrame(baris)
-    st.dataframe(t)
-    st.bar_chart(t[METODE].mean())
-
-elif halaman == "Jawaban UTS":
-    st.header("Jawaban UTS dari notebook")
-    pilihan = {"Soal 01": 2, "Soal 02": 3, "Soal 03 Bagian A": 4, "Bagian B": 5}
-    soal = st.segmented_control("Bagian", list(pilihan), default="Soal 01")
-    if soal:
-        jalankan_uts(pilihan[soal])
 
 elif halaman == "Dataset":
     st.header("Data simulasi responden")
