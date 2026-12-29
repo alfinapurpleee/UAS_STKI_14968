@@ -49,6 +49,14 @@ h1,h2,h3{font-family:'Fraunces',Georgia,serif!important}
 [data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"],[data-testid="stColumn"]:nth-child(3) .kartu{border-color:#e98bbd}
 h2,h3{text-align:center}
 [data-testid="stTopNavLink"][aria-current="page"]{background:#f3d9f5}
+.stApp{background-size:180% 180%!important;animation:latar 14s ease-in-out infinite alternate}
+.hero{background-size:250% 250%!important;animation:aliran 8s ease-in-out infinite alternate}
+.hero::before,.hero::after{animation:melayang 6s ease-in-out infinite alternate}
+.hero::after{animation-delay:-3s}
+@keyframes latar{0%{background-position:0% 0%}50%{background-position:100% 40%}100%{background-position:30% 100%}}
+@keyframes aliran{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes melayang{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,20px) scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.stApp,.hero,.hero::before,.hero::after{animation:none!important}}
 </style>""", unsafe_allow_html=True)
 
 FITUR = ["frekuensi_qris", "pakai_paylater", "respons_promo", "skor_literasi"]
