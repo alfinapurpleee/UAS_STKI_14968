@@ -1,4 +1,4 @@
-import math, re
+import html, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -22,8 +22,18 @@ from korpus import KORPUS_20
 
 st.set_page_config(page_title="Temu: Literatur Cashless Gen Z", page_icon="🔎", layout="wide")
 st.markdown("""<style>
-.hero{background:#12355b;color:#fff;padding:2.2rem;border-radius:6px;margin-bottom:1.2rem}
-.hero h1{color:#fff;margin:0 0 .4rem 0}.hero p{margin:0;max-width:60ch}
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Plus+Jakarta+Sans:wght@400;600&display=swap');
+html,body,p,label,input,button,li{font-family:'Plus Jakarta Sans',sans-serif}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif!important}
+[data-testid="stSidebar"]{background:#10243e}
+[data-testid="stSidebar"] *{color:#e8eef5}
+.hero{background:#10243e;padding:2.6rem 2.4rem;border-radius:18px;margin-bottom:1.4rem;border-bottom:6px solid #f2b441}
+.hero h1{color:#fff;margin:0 0 .6rem;font-size:2.3rem}.hero p{color:#cfdcec;margin:0;max-width:60ch}
+[data-testid="stMetric"]{background:#fff;border:1px solid #dbe3ee;border-top:4px solid #0f766e;border-radius:12px;padding:1rem}
+.kartu{background:#fff;border:1px solid #dbe3ee;border-left:5px solid #0f766e;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.8rem}
+.kartu b{display:block;margin:.3rem 0;font-size:1.05rem}.kartu p{margin:0;color:#46566d;font-size:.93rem}
+.kode{background:#fdf0d3;color:#7a5200;border-radius:6px;padding:.1rem .5rem;font-size:.8rem}
+.skor{float:right;font-size:.8rem;color:#0f766e}
 </style>""", unsafe_allow_html=True)
 
 FITUR = ["frekuensi_qris", "pakai_paylater", "respons_promo", "skor_literasi"]
@@ -112,6 +122,12 @@ def cari(q, metode, k):
     return [(*DOKUMEN[i], float(s[i])) for i in urut if s[i] > 0]
 
 
+def kartu(i, judul, isi, s=None):
+    nilai = "" if s is None else f'<span class="skor">skor {s:.4f}</span>'
+    st.markdown(f'<div class="kartu"><span class="kode">{i}</span>{nilai}<b>{html.escape(judul)}</b>'
+                f'<p>{html.escape(isi)}</p></div>', unsafe_allow_html=True)
+
+
 def rahasia(nama, bawaan=""):
     try:
         return st.secrets[nama]
@@ -152,7 +168,10 @@ def latih():
     return daftar, pd.DataFrame(tabel), cm
 
 
-halaman = st.sidebar.radio("Halaman", ["Beranda", "Pencarian", "Asisten RAG", "Evaluasi", "Dataset", "Model", "Prediksi"])
+st.sidebar.title("🔎 Temu")
+st.sidebar.caption("Temu kembali informasi dan RAG")
+IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Evaluasi": "🎯", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
+halaman = st.sidebar.radio("Halaman", list(IKON), format_func=lambda h: f"{IKON[h]}  {h}")
 
 if halaman == "Beranda":
     st.markdown('<div class="hero"><h1>Temu kembali literatur cashless dan Gen Z</h1>'
@@ -162,6 +181,12 @@ if halaman == "Beranda":
     a.metric("Entri jurnal", len(KORPUS_20))
     b.metric("Responden (data simulasi)", f"{len(muat_data()):,}".replace(",", "."))
     c.metric("Metode pencarian", len(METODE))
+    st.subheader("Yang bisa kamu lakukan")
+    for kolom, (judul, isi) in zip(st.columns(3), [
+        ("Cari literatur", "Bandingkan BM25, TF-IDF, semantik, dan hibrida pada kata kunci yang sama."),
+        ("Tanya asisten", "Jawaban disusun dari dokumen yang diambil, lengkap dengan kode rujukan."),
+        ("Cek risiko", "Atur kebiasaan transaksi dan lihat probabilitas dari Random Forest.")]):
+        kolom.markdown(f'<div class="kartu"><b>{judul}</b><p>{isi}</p></div>', unsafe_allow_html=True)
 
 elif halaman == "Pencarian":
     st.header("Pencarian dokumen")
@@ -173,8 +198,7 @@ elif halaman == "Pencarian":
         if not hasil:
             st.info("Tidak ada dokumen yang cocok. Coba kata kunci lain atau metode Semantik.")
         for i, j, isi, s in hasil:
-            with st.expander(f"{i} · {j} (skor {s:.4f})"):
-                st.write(isi)
+            kartu(i, j, isi, s)
 
 elif halaman == "Asisten RAG":
     st.header("Tanya jawab berbasis dokumen")
@@ -192,8 +216,7 @@ elif halaman == "Asisten RAG":
                     st.error(f"Model bahasa gagal dipanggil: {e}")
             st.caption("Dokumen yang diambil")
             for i, j, isi, _ in sumber:
-                with st.expander(f"{i} · {j}"):
-                    st.write(isi)
+                kartu(i, j, isi)
 
 elif halaman == "Evaluasi":
     st.header("Precision@5 tiap metode")
