@@ -1,0 +1,8 @@
+streamlit
+numpy
+pandas
+scikit-learn
+sentence-transformers
+faiss-cpu
+PySastrawi
+requests
