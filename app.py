@@ -1,4 +1,4 @@
-import html, math, re
+import html, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -11,7 +11,6 @@ from Sastrawi.Stemmer.StemmerFactory import StemmerFactory
 from Sastrawi.StopWordRemover.StopWordRemoverFactory import StopWordRemoverFactory
 from sentence_transformers import SentenceTransformer
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
@@ -67,7 +66,7 @@ CATATAN = [
     ("TIP_02", "Catatan ilustrasi: belanja impulsif", "Beri jeda 24 jam sebelum checkout saat promo atau flash sale, dan matikan notifikasi belanja di malam hari."),
     ("TIP_03", "Catatan ilustrasi: anggaran 50-30-20", "Alokasikan 50 persen untuk kebutuhan, 30 persen untuk gaya hidup, dan 20 persen untuk tabungan serta dana darurat."),
 ]
-DOKUMEN = [(d["doc_id"], d["judul"], d["isi"]) for d in KORPUS_20] + CATATAN
+DOKUMEN = [(d["doc_id"], d["judul"], d["isi"]) for d in KORPUS_20] 
 UJI = {
     "cashless payment efficiency young consumers": {"JRN_01", "JRN_05", "JRN_06", "JRN_07", "JRN_09", "JRN_20"},
     "paylater debt consumer sentiment credit": {"JRN_12", "JRN_13", "JRN_14"},
@@ -93,43 +92,69 @@ def token(teks):
     return [stemmer.stem(k) for k in kata if k not in stop and len(k) > 2]
 
 
-@st.cache_resource(show_spinner="Menyiapkan indeks pencarian...")
-def indeks():
-    toks = [token(f"{j} {i}") for _, j, i in DOKUMEN]
-    tfidf = TfidfVectorizer(analyzer=lambda x: x, sublinear_tf=True)
-    matriks = tfidf.fit_transform(toks)
-    model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
-    emb = np.asarray(model.encode([f"{j}. {i}" for _, j, i in DOKUMEN]), dtype="float32")
-    faiss.normalize_L2(emb)
-    fx = faiss.IndexFlatIP(emb.shape[1])
-    fx.add(emb)
-    return toks, tfidf, matriks, model, fx
+@st.cache_resource
+def load_engine_stki():
+    stemmer = StemmerFactory().create_stemmer()
+    stop = set(StopWordRemoverFactory().get_stop_words()).union(
+        {"dan", "yang", "di", "ke", "dari", "ini", "itu", "pada", "the", "and", "of", "in", "to", "a", "with"}
+    )
+    clean_docs = [
+        " ".join([stemmer.stem(t) for t in re.sub(r'[^a-zA-Z\s]', ' ', d['isi'].lower()).split() if t not in stop and len(t) > 2])
+        for d in KORPUS_20
+    ]
+    N = len(clean_docs)
+    toks = [d.split() for d in clean_docs]
+    lens = [len(t) for t in toks]
+    avgdl = sum(lens) / N
+
+    df_d = {}
+    for d in toks:
+        for w in set(d): df_d[w] = df_d.get(w, 0) + 1
+    vocab = sorted(list(df_d.keys()))
+
+    idf_t = {w: math.log10(N / df_d[w]) for w in vocab}
+    d_vecs = []
+    for d in toks:
+        c = Counter(d)
+        v = [c[w] * idf_t[w] if w in c else 0.0 for w in vocab]
+        norm = math.sqrt(sum(x**2 for x in v))
+        d_vecs.append([x / norm if norm > 0 else 0.0 for x in v])
+
+    idf_b = {w: math.log(1 + (N - df + 0.5) / (df + 0.5)) for w, df in df_d.items()}
+
+    embed = SentenceTransformer('all-MiniLM-L6-v2')
+    embs = embed.encode([f"{d['judul']} {d['isi']}" for d in KORPUS_20], convert_to_numpy=True)
+    faiss.normalize_L2(embs)
+    idx_f = faiss.IndexFlatIP(embs.shape[1])
+    idx_f.add(embs)
+    return toks, lens, avgdl, vocab, idf_t, d_vecs, idf_b, embed, idx_f
 
 
 def skor(q, metode):
-    toks, tfidf, matriks, model, fx = indeks()
+    # Rumus sama dengan notebook UTS (cell 1 dan 5)
+    toks, lens, avgdl, vocab, idf_t, d_vecs, idf_b, embed, idx_f = load_engine_stki()
     n = len(toks)
     if metode == "TF-IDF":
-        return (matriks @ tfidf.transform([token(q)]).T).toarray().ravel()
+        qc = Counter(token(q))
+        qv = np.array([qc[w] * idf_t[w] for w in vocab], dtype=float)
+        norma = np.linalg.norm(qv)
+        return np.array(d_vecs) @ (qv / norma if norma else qv)
     if metode == "BM25":
-        rata = sum(map(len, toks)) / n
-        df = Counter(w for d in toks for w in set(d))
         hasil = np.zeros(n)
         for i, d in enumerate(toks):
-            tf = Counter(d)
+            c = Counter(d)
             for w in token(q):
-                if tf[w]:
-                    idf = math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
-                    hasil[i] += idf * tf[w] * 2.5 / (tf[w] + 1.5 * (0.25 + 0.75 * len(d) / rata))
+                if w in c:
+                    hasil[i] += idf_b[w] * c[w] * 2.5 / (c[w] + 1.5 * (0.25 + 0.75 * lens[i] / avgdl))
         return hasil
     if metode.startswith("Semantik"):
-        v = np.asarray(model.encode([q]), dtype="float32")
+        v = embed.encode([q], convert_to_numpy=True)
         faiss.normalize_L2(v)
-        s, idx = fx.search(v, n)
+        s, idx = idx_f.search(v, n)
         hasil = np.zeros(n)
         hasil[idx[0]] = s[0]
         return hasil
-    # Hibrida: Reciprocal Rank Fusion; skor BM25 nol tidak ikut dihitung
+    # Hibrida (tambahan, bukan bagian notebook): Reciprocal Rank Fusion
     hasil = np.zeros(n)
     for m in ("BM25", "Semantik"):
         s = skor(q, m)
@@ -137,6 +162,22 @@ def skor(q, metode):
             if m != "BM25" or s[i] > 0:
                 hasil[i] += 1 / (60 + r + 1)
     return hasil
+
+
+def jalankan_uts(nomor):
+    """Menjalankan kode sel notebook apa adanya, hasilnya ditampilkan di web."""
+    sel = json.loads((Path(__file__).parent / "uts.ipynb").read_text(encoding="utf-8"))["cells"]
+    ruang = {"KORPUS_20": KORPUS_20, "load_engine_stki": load_engine_stki,
+             "print": lambda *a, **k: st.text(" ".join(map(str, a))),
+             "display": lambda x: st.dataframe(x, hide_index=True)}
+    with st.spinner("Menghitung..."):
+        # sel berikutnya memakai variabel dari sel sebelumnya, jadi dijalankan berurutan
+        for i in range(2, nomor + 1):
+            kode = re.sub(r"^from app import .*$", "", "".join(sel[i]["source"]), flags=re.M)
+            tampil = i == nomor
+            ruang["print"] = (lambda *a, **k: st.text(" ".join(map(str, a)))) if tampil else (lambda *a, **k: None)
+            ruang["display"] = (lambda x: st.dataframe(x, hide_index=True)) if tampil else (lambda x: None)
+            exec(kode, ruang)
 
 
 def cari(q, metode, k):
@@ -191,7 +232,7 @@ def latih():
     return daftar, pd.DataFrame(tabel), cm
 
 
-IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Evaluasi": "🎯", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
+IKON = {"Beranda": "🏠", "Pencarian": "🔍", "Asisten RAG": "💬", "Evaluasi": "🎯", "Jawaban UTS": "📝", "Dataset": "📊", "Model": "🤖", "Prediksi": "🧮"}
 # Menu di header
 pg = st.navigation([st.Page(lambda: None, title=h, icon=ikon, url_path=h.lower().replace(" ", "-"),
                             default=h == "Beranda") for h, ikon in IKON.items()], position="top")
@@ -251,6 +292,13 @@ elif halaman == "Evaluasi":
     st.dataframe(t)
     st.bar_chart(t[METODE].mean())
 
+elif halaman == "Jawaban UTS":
+    st.header("Jawaban UTS dari notebook")
+    pilihan = {"Soal 01": 2, "Soal 02": 3, "Soal 03 Bagian A": 4, "Bagian B": 5}
+    soal = st.segmented_control("Bagian", list(pilihan), default="Soal 01")
+    if soal:
+        jalankan_uts(pilihan[soal])
+
 elif halaman == "Dataset":
     st.header("Data simulasi responden")
     d = muat_data()
@@ -269,11 +317,42 @@ elif halaman == "Model":
 
 else:
     st.header("Prediksi risiko overspending")
-    qris = st.slider("Frekuensi QRIS", 1, 45, 12)
-    paylater = st.radio("Pakai PayLater?", ["Tidak", "Ya"], horizontal=True)
-    promo = st.slider("Tergoda promo (1-5)", 1, 5, 3)
-    literasi = st.slider("Skor literasi (1-5)", 1, 5, 3)
-    x = pd.DataFrame([[qris, int(paylater == "Ya"), promo, literasi]], columns=FITUR)
-    p = latih()[0]["Random Forest"].predict_proba(x)[0, 1]
-    st.metric("Probabilitas berisiko", f"{p:.1%}")
-    st.progress(float(p))
+    kiri, kanan = st.columns([1, 1], gap="large")
+    with kiri, st.container(border=True):
+        st.markdown("**Kebiasaan transaksimu**")
+        qris = st.slider("Frekuensi QRIS", 1, 45, 12)
+        paylater = st.radio("Pakai PayLater?", ["Tidak", "Ya"], horizontal=True)
+        promo = st.slider("Tergoda promo (1-5)", 1, 5, 3)
+        literasi = st.slider("Skor literasi (1-5)", 1, 5, 3)
+
+    model = latih()[0]["Random Forest"]
+    isian = [qris, int(paylater == "Ya"), promo, literasi]
+    peluang = lambda v: model.predict_proba(pd.DataFrame([v], columns=FITUR))[0, 1]
+    p = peluang(isian)
+    label, warna = (("Risiko rendah 🌷", "#8e6cc4") if p < 0.4 else
+                    ("Perlu waspada 🌼", "#c27a2c") if p < 0.7 else ("Risiko tinggi 🚨", "#c2366f"))
+    with kanan:
+        st.markdown(f'''<div style="text-align:center">
+<div style="width:220px;height:220px;margin:auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient({warna} {p*360:.0f}deg,#f1dff0 0)">
+<div style="width:170px;height:170px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:2.4rem;font-weight:600;color:{warna}">{p:.1%}</div></div>
+<h3 style="color:{warna}">{label}</h3><p>Probabilitas berisiko menurut Random Forest</p></div>''', unsafe_allow_html=True)
+
+    st.subheader("Bagaimana kalau kebiasaanmu berubah?")
+    skenario = [("Status PayLater dibalik", [qris, 1 - isian[1], promo, literasi]),
+                ("Godaan promo turun 1", [qris, isian[1], max(1, promo - 1), literasi]),
+                ("Skor literasi naik 1", [qris, isian[1], promo, min(5, literasi + 1)])]
+    for kolom, (nama, v) in zip(st.columns(3), skenario):
+        baru = peluang(v)
+        kolom.metric(nama, f"{baru:.1%}", f"{(baru - p) * 100:+.1f} poin", delta_color="inverse")
+
+    st.subheader("Kamu dibanding rata-rata data simulasi")
+    rata = muat_data()[["frekuensi_qris", "respons_promo", "skor_literasi"]].mean()
+    st.dataframe(pd.DataFrame({"Faktor": ["Frekuensi QRIS", "Tergoda promo", "Skor literasi"],
+                               "Kamu": [qris, promo, literasi], "Rata-rata": rata.round(1).values}),
+                 hide_index=True, width="stretch")
+
+    st.subheader("Saran untukmu")
+    cocok = [c for c, syarat in zip(CATATAN, [paylater == "Ya", promo >= 3, True]) if syarat]
+    for i, judul, isi in cocok:
+        kartu(i, judul, isi)
+    st.caption("Hasil berasal dari model yang dilatih pada data simulasi, bukan penilaian keuangan pribadi.")
