@@ -1,0 +1,11 @@
+streamlit
+numpy
+pandas
+scikit-learn
+sentence-transformers
+faiss-cpu
+PySastrawi
+langchain-core
+langchain-community
+langchain-text-splitters
+chromadb
