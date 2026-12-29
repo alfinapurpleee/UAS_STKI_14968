@@ -26,28 +26,29 @@ st.markdown("""<style>
 html,body,p,label,input,button,li{font-family:'Plus Jakarta Sans',sans-serif}
 h1,h2,h3{font-family:'Fraunces',Georgia,serif!important}
 .block-container{padding-top:5rem}
-.hero{background:#10243e;padding:1.8rem 2rem;border-radius:18px;margin-bottom:1.4rem;border-bottom:6px solid #f2b441}
-.hero h1{color:#fff;margin:0 0 .6rem;font-size:2rem}.hero p{color:#cfdcec;margin:0;max-width:60ch}
-[data-testid="stMetric"]{background:#fff;border:1px solid #dbe3ee;border-top:4px solid #0f766e;border-radius:12px;padding:1rem}
-.kartu{background:#fff;border:1px solid #dbe3ee;border-left:5px solid #0f766e;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.8rem}
-.kartu b{display:block;margin:.3rem 0;font-size:1.05rem}.kartu p{margin:0;color:#46566d;font-size:.93rem}
-.kode{background:#fdf0d3;color:#7a5200;border-radius:6px;padding:.1rem .5rem;font-size:.8rem}
-.skor{float:right;font-size:.8rem;color:#0f766e}
-.stApp{background:radial-gradient(at 8% 12%,#c9efe6 0,transparent 42%),radial-gradient(at 92% 8%,#ffe3ad 0,transparent 38%),radial-gradient(at 85% 88%,#d9d4ff 0,transparent 42%),radial-gradient(at 12% 92%,#ffd9e3 0,transparent 40%),#f4f7fc;background-attachment:fixed}
+.hero{background:#6b4a9e;padding:1.8rem 2rem;border-radius:18px;margin-bottom:1.4rem;border-bottom:6px solid #ffb3d1}
+.hero h1{color:#fff;margin:0 0 .6rem;font-size:2rem}.hero p{color:#fff0f8;margin:0;max-width:60ch}
+[data-testid="stMetric"]{background:#fff;border:1px solid #f0ddef;border-top:4px solid #d9679f;border-radius:12px;padding:1rem}
+.kartu{background:#fff;border:1px solid #f0ddef;border-left:5px solid #d9679f;border-radius:12px;padding:1rem 1.2rem;margin-bottom:.8rem}
+.kartu b{display:block;margin:.3rem 0;font-size:1.05rem}.kartu p{margin:0;color:#665577;font-size:.93rem}
+.kode{background:#fde4f1;color:#94306a;border-radius:6px;padding:.1rem .5rem;font-size:.8rem}
+.skor{float:right;font-size:.8rem;color:#d9679f}
+.stApp{background:radial-gradient(at 8% 12%,#ffd3e6 0,transparent 42%),radial-gradient(at 92% 8%,#e6d6ff 0,transparent 38%),radial-gradient(at 85% 88%,#dccbff 0,transparent 42%),radial-gradient(at 12% 92%,#ffd6ec 0,transparent 40%),#fdf6fb;background-attachment:fixed}
 [data-testid="stHeader"]{background:rgba(255,255,255,.65);backdrop-filter:blur(12px)}
 @media (min-width:900px){
  [data-testid="stTopNav"]{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);width:min(860px,70vw);justify-content:center!important}
 }
 [data-testid="stTopNavLink"]{border-radius:999px;padding:.3rem .8rem}
-.hero{position:relative;overflow:hidden;text-align:center;background:linear-gradient(120deg,#10243e,#175a6b 60%,#0f766e)!important;box-shadow:0 18px 40px -18px #10243e99}
+.hero{position:relative;overflow:hidden;text-align:center;background:linear-gradient(120deg,#6b4a9e,#9b6fc4 60%,#d9679f)!important;box-shadow:0 18px 40px -18px #6b4a9e99}
 .hero p{margin:0 auto!important}
-.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:#f2b441;opacity:.22;width:170px;height:170px;top:-70px;right:-40px}
-.hero::after{background:#8ee3d0;left:-60px;right:auto;top:auto;bottom:-90px}
-[data-testid="stMetric"]{text-align:center;box-shadow:0 10px 24px -16px #10243e80}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:#ffb3d1;opacity:.22;width:170px;height:170px;top:-70px;right:-40px}
+.hero::after{background:#e3ccff;left:-60px;right:auto;top:auto;bottom:-90px}
+[data-testid="stMetric"]{text-align:center;box-shadow:0 10px 24px -16px #6b4a9e80}
 [data-testid="stMetric"] *{justify-content:center}
-[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"],[data-testid="stColumn"]:nth-child(2) .kartu{border-color:#d9940f}
-[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"],[data-testid="stColumn"]:nth-child(3) .kartu{border-color:#6c5ce7}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"],[data-testid="stColumn"]:nth-child(2) .kartu{border-color:#a77bd8}
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"],[data-testid="stColumn"]:nth-child(3) .kartu{border-color:#e98bbd}
 h2,h3{text-align:center}
+[data-testid="stTopNavLink"][aria-current="page"]{background:#f3d9f5}
 </style>""", unsafe_allow_html=True)
 
 FITUR = ["frekuensi_qris", "pakai_paylater", "respons_promo", "skor_literasi"]
